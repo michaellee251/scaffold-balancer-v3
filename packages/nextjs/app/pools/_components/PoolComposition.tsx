@@ -1,4 +1,4 @@
-import { SkeletonLoader } from "~~/components/common";
+// import { SkeletonLoader } from "~~/components/common";
 
 /**
  * Display a pool's token composition including the tokens' address, balance, and weight
@@ -8,8 +8,38 @@ import { SkeletonLoader } from "~~/components/common";
 export const PoolComposition = () => {
   return (
     <div className="w-full flex flex-col">
-      <h5 className="text-2xl font-bold mb-3">Composition</h5>
-      <SkeletonLoader />
+      <div className="bg-base-200 p-4 rounded-lg ">
+        <h5 className="text-xl font-bold mb-3">Pool Composition</h5>
+
+        <div className="border border-base-100 rounded-lg">
+          <div className="flex justify-between font-bold border-base-100 border-b  p-3">
+            <h5 className="font-bold">Total liquidity</h5>
+            <h5>$0.00</h5>
+          </div>
+          <div className="p-3 flex flex-col gap-3">
+            <div className="flex justify-between">
+              <div>
+                <div className="font-bold">DAI</div>
+                <div className="text-sm">Dai stablecoin</div>
+              </div>
+              <div>
+                <div className="font-bold flex justify-end">0</div>
+                <div className="text-sm">$0.00</div>
+              </div>
+            </div>
+            <div className="flex justify-between">
+              <div>
+                <div className="font-bold">DAI</div>
+                <div className="text-sm">Dai stablecoin</div>
+              </div>
+              <div>
+                <div className="font-bold flex justify-end">0</div>
+                <div className="text-sm">$0.00</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
