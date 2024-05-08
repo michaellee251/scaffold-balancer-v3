@@ -58,39 +58,6 @@ contract ConstantPoolTest is BaseVaultTest {
         BaseVaultTest.setUp();
     }
 
-
-    // TODO - STEVE this is where you left off. Just debugging what works and what doesn't in this first test, then you're going to go through each test and get it working accordingly. Take down notes on what needs to be changed for each one, so you can make an easy testing template and pair it with the README.
-    function createPool() internal override returns (address) {
-        factory = new CustomPoolFactoryExample(IVault(address(vault)), 365 days);
-        TokenConfig[] memory tokens = new TokenConfig[](2);
-        tokens[0].token = IERC20(usdc);
-        tokens[1].token = IERC20(dai);
-
-        constantPricePool = ConstantPricePool(
-            factory.create(
-                "ERC20 Pool",
-                "ERC20POOL",
-                tokens,
-                keccak256(abi.encode("TEST"))
-            )
-        );
-        return address(constantPricePool);
-    }
-
-    function initPool() internal override {
-        uint256[] memory amountsIn = [uint256(DAI_AMOUNT), uint256(USDC_AMOUNT)].toMemoryArray();
-        vm.prank(lp);
-        bptAmountOut = router.initialize(
-            pool,
-            InputHelpers.sortTokens([address(dai), address(usdc)].toMemoryArray().asIERC20()),
-            amountsIn, // 1000 of each
-            // Account for the precision loss
-            DAI_AMOUNT - DELTA - 1e6, // 1 - 1e9 -1e6
-            false,
-            bytes("")
-        );
-    }
-
     function testPoolPausedState() public {
         (bool paused, uint256 pauseWindow, uint256 bufferPeriod, address pauseManager) = vault.getPoolPausedState(
             address(pool)
@@ -223,10 +190,6 @@ contract ConstantPoolTest is BaseVaultTest {
         assertEq(balances[usdcIdx], USDC_AMOUNT - amountCalculated, "Pool: Wrong USDC balance");
     }
 
-    function less(uint256 amount, uint256 base) internal pure returns (uint256) {
-        return (amount * (base - 1)) / base;
-    }
-
     function testAddLiquidityUnbalanced() public {
         authorizer.grantRole(vault.getActionId(IVaultAdmin.setStaticSwapFeePercentage.selector), alice);
         vm.prank(alice);
@@ -236,6 +199,43 @@ contract ConstantPoolTest is BaseVaultTest {
         vm.prank(bob);
 
         router.addLiquidityUnbalanced(address(pool), amountsIn, 0, false, bytes(""));
+    }
+
+    /// Helpers
+
+    function createPool() internal override returns (address) {
+        factory = new CustomPoolFactoryExample(IVault(address(vault)), 365 days);
+        TokenConfig[] memory tokens = new TokenConfig[](2);
+        tokens[0].token = IERC20(usdc);
+        tokens[1].token = IERC20(dai);
+
+        constantPricePool = ConstantPricePool(
+            factory.create(
+                "ERC20 Pool",
+                "ERC20POOL",
+                tokens,
+                keccak256(abi.encode("TEST"))
+            )
+        );
+        return address(constantPricePool);
+    }
+
+    function initPool() internal override {
+        uint256[] memory amountsIn = [uint256(DAI_AMOUNT), uint256(USDC_AMOUNT)].toMemoryArray();
+        vm.prank(lp);
+        bptAmountOut = router.initialize(
+            pool,
+            InputHelpers.sortTokens([address(dai), address(usdc)].toMemoryArray().asIERC20()),
+            amountsIn, // 1000 of each
+            // Account for the precision loss
+            DAI_AMOUNT - DELTA - 1e6, // 1 - 1e9 -1e6
+            false,
+            bytes("")
+        );
+    }
+
+    function less(uint256 amount, uint256 base) internal pure returns (uint256) {
+        return (amount * (base - 1)) / base;
     }
 
 }
