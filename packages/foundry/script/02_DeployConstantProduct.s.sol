@@ -12,7 +12,7 @@ import { IRateProvider } from "@balancer-labs/v3-interfaces/contracts/vault/IRat
 import { InputHelpers } from "@balancer-labs/v3-solidity-utils/contracts/helpers/InputHelpers.sol";
 import { IVault } from "@balancer-labs/v3-interfaces/contracts/vault/IVault.sol";
 
-import { PoolHelpers, PoolRegistrationConfig, PoolInitializationConfig } from "./PoolHelpers.sol";
+import { PoolHelpers, CustomPoolConfig, InitializationConfig } from "./PoolHelpers.sol";
 import { ScaffoldHelpers, console } from "./ScaffoldHelpers.sol";
 import { VeBALFeeDiscountHook } from "../contracts/hooks/VeBALFeeDiscountHook.sol";
 import { ConstantProductFactory } from "../contracts/pools/ConstantProductFactory.sol";
@@ -25,8 +25,8 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
     function run(address token1, address token2, address veBAL) external {
         // Set the deployment configurations
         uint32 pauseWindowDuration = 365 days;
-        PoolRegistrationConfig memory regConfig = getPoolRegistrationConfig(token1, token2);
-        PoolInitializationConfig memory initConfig = getPoolInitializationConfig(token1, token2);
+        CustomPoolConfig memory poolConfig = getPoolConfig(token1, token2);
+        InitializationConfig memory initConfig = getInitializationConfig(token1, token2);
 
         // Start creating the transactions
         uint256 deployerPrivateKey = getDeployerPrivateKey();
@@ -47,15 +47,15 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
 
         // Deploy a pool and register it with the vault
         address pool = factory.create(
-            regConfig.name,
-            regConfig.symbol,
-            regConfig.salt,
-            regConfig.tokenConfig,
-            regConfig.swapFeePercentage,
-            regConfig.protocolFeeExempt,
-            regConfig.roleAccounts,
+            poolConfig.name,
+            poolConfig.symbol,
+            poolConfig.salt,
+            poolConfig.tokenConfigs,
+            poolConfig.swapFeePercentage,
+            poolConfig.protocolFeeExempt,
+            poolConfig.roleAccounts,
             address(poolHooksContract),
-            regConfig.liquidityManagement
+            poolConfig.liquidityManagement
         );
         console.log("Constant Product Pool deployed at: %s", pool);
 
@@ -84,25 +84,22 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
      * For STANDARD tokens, the rate provider address must be 0, and paysYieldFees must be false.
      * All WITH_RATE tokens need a rate provider, and may or may not be yield-bearing.
      */
-    function getPoolRegistrationConfig(
-        address token1,
-        address token2
-    ) internal view returns (PoolRegistrationConfig memory config) {
+    function getPoolConfig(address token1, address token2) internal view returns (CustomPoolConfig memory config) {
         string memory name = "Constant Product Pool"; // name for the pool
         string memory symbol = "CPP"; // symbol for the BPT
         bytes32 salt = keccak256(abi.encode(block.number)); // salt for the pool deployment via factory
-        uint256 swapFeePercentage = 0.05e18; // 5%
+        uint256 swapFeePercentage = 0.02e18; // 2%
         bool protocolFeeExempt = false;
         address poolHooksContract = address(0); // zero address if no hooks contract is needed
 
-        TokenConfig[] memory tokenConfig = new TokenConfig[](2); // An array of descriptors for the tokens the pool will manage
-        tokenConfig[0] = TokenConfig({ // Make sure to have proper token order (alphanumeric)
+        TokenConfig[] memory tokenConfigs = new TokenConfig[](2); // An array of descriptors for the tokens the pool will manage
+        tokenConfigs[0] = TokenConfig({ // Make sure to have proper token order (alphanumeric)
             token: IERC20(token1),
             tokenType: TokenType.STANDARD, // STANDARD or WITH_RATE
             rateProvider: IRateProvider(address(0)), // The rate provider for a token (see further documentation above)
             paysYieldFees: false // Flag indicating whether yield fees should be charged on this token
         });
-        tokenConfig[1] = TokenConfig({ // Make sure to have proper token order (alphanumeric)
+        tokenConfigs[1] = TokenConfig({ // Make sure to have proper token order (alphanumeric)
             token: IERC20(token2),
             tokenType: TokenType.STANDARD, // STANDARD or WITH_RATE
             rateProvider: IRateProvider(address(0)), // The rate provider for a token (see further documentation above)
@@ -121,11 +118,11 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
             enableDonation: false
         });
 
-        config = PoolRegistrationConfig({
+        config = CustomPoolConfig({
             name: name,
             symbol: symbol,
             salt: salt,
-            tokenConfig: sortTokenConfig(tokenConfig),
+            tokenConfigs: sortTokenConfig(tokenConfigs),
             swapFeePercentage: swapFeePercentage,
             protocolFeeExempt: protocolFeeExempt,
             roleAccounts: roleAccounts,
@@ -138,10 +135,10 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
      * @dev Set the pool initialization configurations here
      * @notice This is where the amounts of tokens to seed the pool with initial liquidity are set
      */
-    function getPoolInitializationConfig(
+    function getInitializationConfig(
         address token1,
         address token2
-    ) internal pure returns (PoolInitializationConfig memory config) {
+    ) internal pure returns (InitializationConfig memory config) {
         IERC20[] memory tokens = new IERC20[](2); // Array of tokens to be used in the pool
         tokens[0] = IERC20(token1);
         tokens[1] = IERC20(token2);
@@ -152,7 +149,7 @@ contract DeployConstantProduct is PoolHelpers, ScaffoldHelpers {
         bool wethIsEth = false; // If true, incoming ETH will be wrapped to WETH; otherwise the Vault will pull WETH tokens
         bytes memory userData = bytes(""); // Additional (optional) data required for adding initial liquidity
 
-        config = PoolInitializationConfig({
+        config = InitializationConfig({
             tokens: InputHelpers.sortTokens(tokens),
             exactAmountsIn: exactAmountsIn,
             minBptAmountOut: minBptAmountOut,
